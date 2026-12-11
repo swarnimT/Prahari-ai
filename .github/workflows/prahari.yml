@@ -1,0 +1,40 @@
+name: Prahari AI PR Blast-Radius Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  prahari-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Prahari AI PR Blast-Radius Check
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          python ci_pr_check.py --repo . --base-ref origin/${{ github.base_ref }} --output prahari_report.md
+
+      - name: Post or update PR comment
+        uses: thollander/actions-comment-pull-request@v3
+        with:
+          file-path: prahari_report.md
+          comment-tag: prahari-ai-report
