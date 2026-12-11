@@ -1,0 +1,42 @@
+name: "Prahari AI — Deterministic PR Blast-Radius Reviewer"
+description: "Deterministic AST blast-radius + LightGBM/SHAP PR risk predictor with surgical NVIDIA NIM pytest fallback."
+
+inputs:
+  nvidia-api-key:
+    description: "Optional NVIDIA NIM API key for surgical pytest generation when risk >= 70%."
+    required: false
+    default: ""
+  base-ref:
+    description: "Base branch name for git diff comparison."
+    required: false
+    default: "${{ github.base_ref }}"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Install Prahari AI dependencies
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r "${{ github.action_path }}/requirements.txt"
+
+    - name: Run Prahari AI PR Blast-Radius Check
+      shell: bash
+      env:
+        NVIDIA_API_KEY: ${{ inputs.nvidia-api-key }}
+      run: |
+        python "${{ github.action_path }}/ci_pr_check.py" \
+          --repo . \
+          --base-ref "origin/${{ inputs.base-ref }}" \
+          --output prahari_report.md
+
+    - name: Post or update PR comment
+      uses: thollander/actions-comment-pull-request@v3
+      with:
+        file-path: prahari_report.md
+        comment-tag: prahari-ai-report
