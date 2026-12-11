@@ -1,6 +1,8 @@
 name: "Prahari AI — Deterministic PR Blast-Radius Reviewer"
 description: "Deterministic AST blast-radius + LightGBM/SHAP PR risk predictor with surgical NVIDIA NIM pytest fallback."
-
+branding:
+  icon: 'shield'
+  color: 'purple'
 inputs:
   nvidia-api-key:
     description: "Optional NVIDIA NIM API key for surgical pytest generation when risk >= 70%."
