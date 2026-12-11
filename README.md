@@ -47,20 +47,30 @@ flowchart LR
 
 ## 30-Second Quickstart — Add to Any GitHub Repo (CI/CD Bot)
 
-Drop Prahari AI into any Python repository to automatically post blast-radius and regression-risk reviews on every Pull Request:
+No Python files to copy—just drop a single workflow file (`.github/workflows/prahari.yml`) into any Python repository to run Prahari AI via `uses: swarnimT/Prahari-ai@main`:
 
-1. **Copy the workflow and core scripts** into your repository:
-   - `.github/workflows/prahari.yml`
-   - `ast_graph.py`, `risk_engine.py`, `nim_agent.py`, `ci_pr_check.py`, and `requirements.txt`
-2. **Add your NVIDIA NIM API key (optional)**:
-   - Go to **Settings → Secrets and variables → Actions** in your GitHub repository and add `NVIDIA_API_KEY`.
-   - *Note*: If `NVIDIA_API_KEY` is omitted, Prahari AI still runs full AST + LightGBM + SHAP analysis and uses its built-in offline surgical test fallback when risk `>= 70%` so your CI never crashes.
-3. **Open a Pull Request**:
-   - The workflow triggers on `pull_request` (`opened`, `synchronize`, `reopened`) with `fetch-depth: 50`, runs:
-     ```bash
-     python ci_pr_check.py --repo . --base-ref origin/${{ github.base_ref }} --output prahari_report.md
-     ```
-   - `thollander/actions-comment-pull-request@v3` posts or updates a single sticky PR comment (`comment-tag: prahari-ai-report`) with the Markdown report.
+```yaml
+name: Prahari AI Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - uses: swarnimT/Prahari-ai@main
+        with:
+          nvidia-api-key: ${{ secrets.NVIDIA_API_KEY }}
+```
+
+- **Optional Secret**: Add `NVIDIA_API_KEY` under **Settings → Secrets and variables → Actions**. If omitted, Prahari AI still runs full AST + LightGBM + SHAP analysis and uses its built-in offline surgical test fallback when risk `>= 70%`.
+- **Sticky PR Comments**: `thollander/actions-comment-pull-request@v3` (`comment-tag: prahari-ai-report`) posts or updates a single Markdown blast-radius report on every Pull Request.
 
 ---
 
@@ -132,6 +142,7 @@ Prahari-ai/
 ├── risk_engine.py             # Git history miner, LightGBM classifier & SHAP explainer
 ├── nim_agent.py               # Threshold-gated (>=70%) NVIDIA NIM surgical pytest generator
 ├── ci_pr_check.py             # CI/CD CLI generating GitHub-flavored Markdown PR reports
+├── action.yml                 # Reusable GitHub Composite Action entrypoint
 ├── requirements.txt           # Python dependencies
 ├── LICENSE                    # MIT License
 └── README.md
