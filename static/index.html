@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prahari AI — Mission Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0B0F19',
+            panel: '#111827',
+            borderDark: '#1F2937',
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B0F19;
+      color: #E5E7EB;
+    }
+    .grid-bg {
+      background-image: radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0F19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0B0F19] text-slate-200 antialiased selection:bg-sky-500/30">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0B0F19]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400 shadow-inner">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V7l7-4z" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-base font-semibold tracking-tight text-white">Prahari AI</h1>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              Deterministic-First • NVIDIA NIM Guard
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">AST Blast-Radius &amp; Classical ML PR Risk Mission Control</p>
+        </div>
+      </div>
+
+      <!-- Scan Controls -->
+      <form id="scan-form" class="flex flex-1 flex-wrap items-center justify-end gap-2.5 max-w-2xl">
+        <div class="relative flex-1 min-w-[220px]">
+          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-mono text-slate-500">repo:</span>
+          <input
+            id="repo-path"
+            type="text"
+            value="c:\Users\thakr\python\projects\prahari-ai"
+            placeholder="Path to Python Git repository (e.g. .)"
+            class="w-full rounded-lg border border-slate-700/80 bg-slate-900/90 py-2 pl-14 pr-3 text-xs font-mono text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          />
+        </div>
+        <button
+          type="button"
+          id="toggle-advanced"
+          class="rounded-lg border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:border-slate-600 hover:text-white transition"
+        >
+          Target / Diff
+        </button>
+        <button
+          id="scan-btn"
+          type="submit"
+          class="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-sky-500/20 hover:bg-sky-400 disabled:opacity-50 transition"
+        >
+          <svg id="scan-spinner" class="hidden h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <span id="scan-btn-text">Run Blast-Radius Scan</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Collapsible Target & Diff Drawer -->
+    <div id="advanced-drawer" class="hidden border-t border-slate-800/80 bg-slate-950/70">
+      <div class="mx-auto grid max-w-7xl grid-cols-1 gap-3 px-5 py-3 md:grid-cols-2">
+        <div>
+          <label for="target-func" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            Target Function (optional — auto-selects #1 critical)
+          </label>
+          <input
+            id="target-func"
+            type="text"
+            placeholder="e.g. ast_graph.py::_resolve_target"
+            class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:border-sky-500 focus:outline-none"
+          />
+        </div>
+        <div>
+          <label for="diff-snippet" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            PR Diff Snippet (optional)
+          </label>
+          <textarea
+            id="diff-snippet"
+            rows="2"
+            placeholder="+ added line&#10;- removed line"
+            class="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:border-sky-500 focus:outline-none"
+          ></textarea>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-5 px-5 py-6">
+    <!-- Error Banner -->
+    <div id="error-banner" class="hidden rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-xs text-rose-200"></div>
+
+    <!-- 4 KPI Cards -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <!-- KPI 1: Regression Risk Score -->
+      <div class="rounded-xl border border-slate-800/90 bg-[#111827]/90 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Regression Risk Score</span>
+          <span id="risk-badge" class="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">READY</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-risk" class="text-3xl font-bold tracking-tight text-white">--%</span>
+          <span id="kpi-model-metrics" class="text-xs font-mono text-slate-400">Acc -- • AUC --</span>
+        </div>
+        <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="risk-progress" class="h-full w-0 rounded-full bg-emerald-500 transition-all duration-500"></div>
+        </div>
+      </div>
+
+      <!-- KPI 2: AST Blast Radius -->
+      <div class="rounded-xl border border-slate-800/90 bg-[#111827]/90 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">AST Blast Radius</span>
+          <span id="kpi-graph-counts" class="text-[11px] font-mono text-slate-400">0 nodes • 0 edges</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-blast" class="text-3xl font-bold tracking-tight text-amber-400">--</span>
+          <span class="text-xs text-slate-400">upstream callers</span>
+        </div>
+        <p id="kpi-target-name" class="mt-2 truncate text-xs font-mono text-rose-400">Target: --</p>
+      </div>
+
+      <!-- KPI 3: Deterministic Latency -->
+      <div class="rounded-xl border border-slate-800/90 bg-[#111827]/90 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Deterministic Latency</span>
+          <span id="latency-badge" class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">&lt;50ms TARGET</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-latency" class="text-3xl font-bold tracking-tight text-sky-400">-- ms</span>
+        </div>
+        <p id="kpi-latency-breakdown" class="mt-2 text-xs font-mono text-slate-400">AST -- ms • LightGBM -- ms</p>
+      </div>
+
+      <!-- KPI 4: NVIDIA NIM Status -->
+      <div class="rounded-xl border border-slate-800/90 bg-[#111827]/90 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">NVIDIA NIM Guard</span>
+          <span id="nim-latency" class="text-[11px] font-mono text-slate-400">0.0 ms</span>
+        </div>
+        <div class="mt-2">
+          <span id="kpi-nim-status" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-300">
+            SLEEPING • 0 Tokens
+          </span>
+        </div>
+        <p id="kpi-nim-reason" class="mt-2 truncate text-xs text-slate-400">Threshold gate: 70.0% risk</p>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <section class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <!-- Left: Interactive AST Call Graph Visualizer -->
+      <div class="flex flex-col rounded-xl border border-slate-800/90 bg-[#111827]/90 lg:col-span-7 overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Interactive AST Call Graph</h2>
+            <p class="text-[11px] text-slate-400">Click any node to inspect or set as target function</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px]">
+            <span class="flex items-center gap-1.5 text-slate-300">
+              <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Target
+            </span>
+            <span class="flex items-center gap-1.5 text-slate-300">
+              <span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span> Impacted Caller
+            </span>
+            <span class="flex items-center gap-1.5 text-slate-300">
+              <span class="h-2.5 w-2.5 rounded-full bg-slate-500"></span> Other
+            </span>
+            <button
+              id="reset-zoom-btn"
+              type="button"
+              class="ml-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-700"
+            >
+              Fit Graph
+            </button>
+          </div>
+        </div>
+
+        <div id="cy" class="grid-bg h-[480px] w-full"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/60 px-4 py-2.5 text-xs">
+          <span id="node-inspector" class="font-mono text-slate-400">Hover or click a node to inspect</span>
+          <div id="critical-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Right: SHAP Explainability + Surgical Pytest Drawer -->
+      <div class="flex flex-col gap-5 lg:col-span-5">
+        <!-- SHAP Explainability Bars -->
+        <div class="rounded-xl border border-slate-800/90 bg-[#111827]/90 p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-white">SHAP Explainability Drivers</h2>
+              <p class="text-[11px] text-slate-400">Feature attributions driving LightGBM risk score</p>
+            </div>
+            <span class="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-300">TreeExplainer</span>
+          </div>
+          <div id="shap-bars" class="space-y-2.5">
+            <p class="text-xs text-slate-500">Run a scan to compute SHAP feature attributions.</p>
+          </div>
+        </div>
+
+        <!-- Surgical Pytest Output Drawer -->
+        <div class="flex flex-1 flex-col rounded-xl border border-slate-800/90 bg-[#111827]/90 overflow-hidden">
+          <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Surgical Pytest Drawer</h2>
+              <p id="nim-model-label" class="text-[11px] font-mono text-slate-400">NVIDIA NIM Guard (Threshold ≥ 70%)</p>
+            </div>
+            <button
+              id="copy-pytest-btn"
+              type="button"
+              disabled
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-40 transition"
+            >
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+              </svg>
+              <span id="copy-btn-text">Copy Pytest</span>
+            </button>
+          </div>
+
+          <div class="flex-1 space-y-3 p-4">
+            <div id="nim-warning-box" class="hidden rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-xs leading-relaxed text-amber-200"></div>
+            <div id="nim-dormant-box" class="rounded-lg border border-dashed border-slate-700 bg-slate-950/50 p-4 text-center text-xs text-slate-400">
+              NVIDIA NIM is dormant until risk reaches 70%+. Zero LLM tokens spent.
+            </div>
+            <pre id="pytest-code-pre" class="hidden max-h-[260px] overflow-auto rounded-lg border border-slate-800 bg-[#070A12] p-3 text-[11px] font-mono leading-relaxed text-emerald-300"><code id="pytest-code"></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let cy = null;
+    let currentPytestCode = "";
+
+    const form = document.getElementById("scan-form");
+    const repoInput = document.getElementById("repo-path");
+    const targetInput = document.getElementById("target-func");
+    const diffInput = document.getElementById("diff-snippet");
+    const scanBtn = document.getElementById("scan-btn");
+    const scanSpinner = document.getElementById("scan-spinner");
+    const scanBtnText = document.getElementById("scan-btn-text");
+    const errorBanner = document.getElementById("error-banner");
+
+    document.getElementById("toggle-advanced").addEventListener("click", () => {
+      document.getElementById("advanced-drawer").classList.toggle("hidden");
+    });
+
+    document.getElementById("reset-zoom-btn").addEventListener("click", () => {
+      if (cy) cy.fit(undefined, 28);
+    });
+
+    document.getElementById("copy-pytest-btn").addEventListener("click", async () => {
+      if (!currentPytestCode) return;
+      try {
+        await navigator.clipboard.writeText(currentPytestCode);
+        const label = document.getElementById("copy-btn-text");
+        label.textContent = "Copied!";
+        setTimeout(() => { label.textContent = "Copy Pytest"; }, 1800);
+      } catch {
+        // Fallback ignore
+      }
+    });
+
+    function setLoading(loading) {
+      scanBtn.disabled = loading;
+      scanSpinner.classList.toggle("hidden", !loading);
+      scanBtnText.textContent = loading ? "Scanning..." : "Run Blast-Radius Scan";
+    }
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.classList.remove("hidden");
+    }
+
+    function clearError() {
+      errorBanner.classList.add("hidden");
+      errorBanner.textContent = "";
+    }
+
+    function renderKPIs(data) {
+      const risk = Number(data.risk_score || 0);
+      const riskEl = document.getElementById("kpi-risk");
+      const badgeEl = document.getElementById("risk-badge");
+      const progressEl = document.getElementById("risk-progress");
+
+      riskEl.textContent = `${risk.toFixed(1)}%`;
+      progressEl.style.width = `${Math.min(100, Math.max(2, risk))}%`;
+
+      if (risk >= 70) {
+        riskEl.className = "text-3xl font-bold tracking-tight text-rose-400";
+        badgeEl.className = "rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300";
+        badgeEl.textContent = "CRITICAL ≥70%";
+        progressEl.className = "h-full rounded-full bg-rose-500 transition-all duration-500";
+      } else if (risk >= 40) {
+        riskEl.className = "text-3xl font-bold tracking-tight text-amber-400";
+        badgeEl.className = "rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300";
+        badgeEl.textContent = "ELEVATED";
+        progressEl.className = "h-full rounded-full bg-amber-500 transition-all duration-500";
+      } else {
+        riskEl.className = "text-3xl font-bold tracking-tight text-emerald-400";
+        badgeEl.className = "rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300";
+        badgeEl.textContent = "LOW RISK";
+        progressEl.className = "h-full rounded-full bg-emerald-500 transition-all duration-500";
+      }
+
+      const accStr = data.validation_accuracy != null ? `${(data.validation_accuracy * 100).toFixed(0)}%` : "--";
+      const aucStr = data.validation_roc_auc != null ? data.validation_roc_auc.toFixed(2) : "N/A";
+      document.getElementById("kpi-model-metrics").textContent = `Acc ${accStr} • AUC ${aucStr}`;
+
+      document.getElementById("kpi-blast").textContent = data.impacted_callers.length;
+      document.getElementById("kpi-graph-counts").textContent = `${data.total_nodes} nodes • ${data.total_edges} edges`;
+      document.getElementById("kpi-target-name").textContent = `Target: ${data.selected_target || "None"}`;
+
+      const detLatency = (Number(data.ast_ms) + Number(data.ml_ms)).toFixed(1);
+      document.getElementById("kpi-latency").textContent = `${detLatency} ms`;
+      document.getElementById("kpi-latency-breakdown").textContent = `AST ${data.ast_ms} ms • LightGBM ${data.ml_ms} ms`;
+
+      const latBadge = document.getElementById("latency-badge");
+      if (Number(detLatency) < 50) {
+        latBadge.className = "rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300";
+        latBadge.textContent = "<50ms FAST";
+      } else {
+        latBadge.className = "rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300";
+        latBadge.textContent = "LOCAL CPU";
+      }
+
+      const nimStatusEl = document.getElementById("kpi-nim-status");
+      const nimReasonEl = document.getElementById("kpi-nim-reason");
+      document.getElementById("nim-latency").textContent = `${data.nim_ms} ms`;
+
+      if (data.llm_invoked) {
+        nimStatusEl.className = "inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300";
+        nimStatusEl.textContent = "ACTIVE • Pytest Generated";
+      } else {
+        nimStatusEl.className = "inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300";
+        nimStatusEl.textContent = "SLEEPING • 0 Tokens";
+      }
+      nimReasonEl.textContent = data.nim_result?.reason || "Threshold gate: 70.0%";
+    }
+
+    function renderGraph(data) {
+      const elements = [
+        ...data.graph.nodes.map((n) => ({
+          data: { id: n.id, label: n.label, file: n.file, role: n.role },
+        })),
+        ...data.graph.edges.map((e) => ({
+          data: { id: e.id, source: e.source, target: e.target, impacted: e.impacted },
+        })),
+      ];
+
+      if (cy) cy.destroy();
+      cy = cytoscape({
+        container: document.getElementById("cy"),
+        elements,
+        style: [
+          {
+            selector: "node",
+            style: {
+              "background-color": "#334155",
+              "border-color": "#64748B",
+              "border-width": 1.5,
+              label: "data(label)",
+              color: "#CBD5E1",
+              "font-size": "10px",
+              "font-family": "JetBrains Mono, monospace",
+              "text-valign": "bottom",
+              "text-margin-y": 5,
+              width: 24,
+              height: 24,
+            },
+          },
+          {
+            selector: 'node[role = "impacted"]',
+            style: {
+              "background-color": "#F59E0B",
+              "border-color": "#FDE68A",
+              "border-width": 2,
+              color: "#FDE68A",
+              width: 28,
+              height: 28,
+            },
+          },
+          {
+            selector: 'node[role = "target"]',
+            style: {
+              "background-color": "#EF4444",
+              "border-color": "#FCA5A5",
+              "border-width": 3,
+              color: "#FFFFFF",
+              "font-weight": "bold",
+              width: 34,
+              height: 34,
+            },
+          },
+          {
+            selector: "edge",
+            style: {
+              width: 1.5,
+              "line-color": "#334155",
+              "target-arrow-color": "#475569",
+              "target-arrow-shape": "triangle",
+              "curve-style": "bezier",
+              opacity: 0.7,
+            },
+          },
+          {
+            selector: "edge[?impacted]",
+            style: {
+              width: 2.4,
+              "line-color": "#F59E0B",
+              "target-arrow-color": "#F59E0B",
+              opacity: 1,
+            },
+          },
+        ],
+        layout: {
+          name: "cose",
+          animate: false,
+          padding: 30,
+          nodeRepulsion: 6000,
+          idealEdgeLength: 90,
+        },
+      });
+
+      cy.on("tap", "node", (evt) => {
+        const nodeId = evt.target.id();
+        document.getElementById("node-inspector").textContent = `Selected: ${nodeId}`;
+        targetInput.value = nodeId;
+      });
+
+      const chipsEl = document.getElementById("critical-chips");
+      chipsEl.innerHTML = "";
+      (data.top_critical_nodes || []).slice(0, 3).forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rounded border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-[10px] font-mono text-slate-300 hover:border-amber-500/50 hover:text-amber-300";
+        btn.textContent = `${item.id.split("::")[1]} (${item.blast_radius})`;
+        btn.title = `Click to target ${item.id}`;
+        btn.addEventListener("click", () => {
+          targetInput.value = item.id;
+          runScan();
+        });
+        chipsEl.appendChild(btn);
+      });
+    }
+
+    function renderShapBars(drivers) {
+      const container = document.getElementById("shap-bars");
+      container.innerHTML = "";
+      if (!drivers || drivers.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-500">No SHAP drivers available.</p>';
+        return;
+      }
+
+      const maxAbs = Math.max(...drivers.map((d) => Math.abs(d.impact_pct)), 1);
+      drivers.slice(0, 5).forEach((driver) => {
+        const isPos = driver.impact_pct >= 0;
+        const widthPct = Math.min(100, Math.max(6, (Math.abs(driver.impact_pct) / maxAbs) * 100));
+        const sign = isPos ? "+" : "";
+        const barColor = isPos ? "bg-rose-500" : "bg-emerald-500";
+        const textColor = isPos ? "text-rose-300" : "text-emerald-300";
+
+        const row = document.createElement("div");
+        row.className = "space-y-1";
+        row.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-300">${driver.label} <span class="font-mono text-slate-500">(${driver.value})</span></span>
+            <span class="font-mono font-semibold ${textColor}">${sign}${driver.impact_pct.toFixed(1)}%</span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
+            <div class="h-full rounded-full ${barColor} transition-all duration-500" style="width: ${widthPct}%"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderNimDrawer(data) {
+      const nim = data.nim_result || {};
+      const warningBox = document.getElementById("nim-warning-box");
+      const dormantBox = document.getElementById("nim-dormant-box");
+      const codePre = document.getElementById("pytest-code-pre");
+      const codeEl = document.getElementById("pytest-code");
+      const copyBtn = document.getElementById("copy-pytest-btn");
+      const modelLabel = document.getElementById("nim-model-label");
+
+      if (!data.llm_invoked) {
+        currentPytestCode = "";
+        copyBtn.disabled = true;
+        warningBox.classList.add("hidden");
+        codePre.classList.add("hidden");
+        dormantBox.classList.remove("hidden");
+        dormantBox.textContent = nim.reason || "Risk below 70% threshold — zero LLM tokens spent.";
+        modelLabel.textContent = "NVIDIA NIM Guard • SLEEPING";
+        return;
+      }
+
+      dormantBox.classList.add("hidden");
+      const raw = nim.raw_response || "";
+      const warningText = raw.split("```")[0].trim();
+      if (warningText) {
+        warningBox.textContent = warningText;
+        warningBox.classList.remove("hidden");
+      } else {
+        warningBox.classList.add("hidden");
+      }
+
+      currentPytestCode = nim.pytest_code || raw || "# No pytest code returned";
+      codeEl.textContent = currentPytestCode;
+      codePre.classList.remove("hidden");
+      copyBtn.disabled = false;
+      modelLabel.textContent = `${nim.model || "NVIDIA NIM"} ${nim.fallback ? "(offline fallback)" : "(live)"}`;
+    }
+
+    async function runScan() {
+      clearError();
+      setLoading(true);
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            repo_path: repoInput.value.trim() || ".",
+            target_function: targetInput.value.trim() || null,
+            diff_snippet: diffInput.value.trim() || null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `Request failed (${res.status})`);
+        }
+        renderKPIs(data);
+        renderGraph(data);
+        renderShapBars(data.shap_drivers);
+        renderNimDrawer(data);
+      } catch (err) {
+        showError(err.message || "Scan failed.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      runScan();
+    });
+
+    // Auto-run initial scan on page load
+    window.addEventListener("DOMContentLoaded", runScan);
+  </script>
+</body>
+</html>
